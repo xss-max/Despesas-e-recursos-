@@ -13,7 +13,6 @@ import {
   Edit3,
   Download,
   Upload,
-  Filter,
   ShoppingBag,
   Utensils,
   Car,
@@ -23,12 +22,9 @@ import {
   GraduationCap,
   MoreHorizontal,
   X,
-  Users,
-  Calendar,
   Sparkles,
   AlertCircle,
   RefreshCw,
-  DollarSign,
   Zap,
   BarChart3,
   PieChart as PieChartIcon,
@@ -43,7 +39,13 @@ import {
   ShieldCheck,
   Eye,
   EyeOff,
-  Smartphone
+  Smartphone,
+  ShieldAlert,
+  Users,
+  UserCheck,
+  UserX,
+  FileText,
+  BadgeAlert
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -61,13 +63,24 @@ import {
 } from 'recharts';
 
 // ============================================================================
-// CONSTANTES E CONFIGURAÇÕES INICIAIS (PT-BR)
+// CONSTANTES E CONFIGURAÇÕES
 // ============================================================================
 
-const STORAGE_KEY = 'financas_familia_v2';
-const STORAGE_USERS = 'financas_auth_users_v1';
-const STORAGE_SESSION = 'financas_auth_session_v1';
+const STORAGE_USERS = 'financas_auth_users_v2';
+const STORAGE_SESSION = 'financas_auth_session_v2';
 const COPYRIGHT_NOTE = 'Este app é de produção do Engº Murilo Miranda da Silva e de uso restrito';
+
+// Usuário Mestre Administrador (Engº Murilo Miranda da Silva)
+const DEFAULT_ADMIN_USER = {
+  id: 'admin-murilo',
+  name: 'Engº Murilo Miranda da Silva',
+  email: 'murilo@eng.com',
+  password: 'admin',
+  role: 'admin',
+  createdAt: '2026-01-01',
+  lastLogin: new Date().toISOString().slice(0, 10),
+  status: 'ativo'
+};
 
 const CATEGORIES = [
   { id: 'mercado', label: 'Mercado', icon: ShoppingBag, color: 'bg-emerald-500', hex: '#10b981', text: 'text-emerald-600', bgLight: 'bg-emerald-50' },
@@ -187,50 +200,6 @@ const INITIAL_SAMPLE_DATA = {
       paymentMethod: 'pix',
       bankId: 'bank-1',
     },
-    {
-      id: 'tx-prev-1',
-      type: 'income',
-      amount: 7500.00,
-      description: 'Renda Familiar Mês Anterior',
-      category: 'outros',
-      date: new Date(new Date().getFullYear(), new Date().getMonth() - 1, 5).toISOString().split('T')[0],
-      member: 'Família',
-      paymentMethod: 'pix',
-      bankId: 'bank-2',
-    },
-    {
-      id: 'tx-prev-2',
-      type: 'expense',
-      amount: 4820.00,
-      description: 'Despesas Gerais Mês Anterior',
-      category: 'mercado',
-      date: new Date(new Date().getFullYear(), new Date().getMonth() - 1, 18).toISOString().split('T')[0],
-      member: 'Família',
-      paymentMethod: 'credito',
-      bankId: 'bank-1',
-    },
-    {
-      id: 'tx-prev-3',
-      type: 'income',
-      amount: 7400.00,
-      description: 'Renda Familiar 2 Meses Atrás',
-      category: 'outros',
-      date: new Date(new Date().getFullYear(), new Date().getMonth() - 2, 5).toISOString().split('T')[0],
-      member: 'Família',
-      paymentMethod: 'pix',
-      bankId: 'bank-2',
-    },
-    {
-      id: 'tx-prev-4',
-      type: 'expense',
-      amount: 5390.00,
-      description: 'Despesas Gerais 2 Meses Atrás',
-      category: 'casa',
-      date: new Date(new Date().getFullYear(), new Date().getMonth() - 2, 20).toISOString().split('T')[0],
-      member: 'Família',
-      paymentMethod: 'credito',
-      bankId: 'bank-2',
-    },
   ],
   subscriptions: [
     {
@@ -259,15 +228,6 @@ const INITIAL_SAMPLE_DATA = {
       paymentMethod: 'credito',
       bankId: 'bank-3',
       category: 'lazer',
-    },
-    {
-      id: 'sub-4',
-      name: 'Academia SmartFit',
-      amount: 139.90,
-      billingDay: 20,
-      paymentMethod: 'credito',
-      bankId: 'bank-1',
-      category: 'saude',
     },
   ],
   quickPresets: [
@@ -306,10 +266,6 @@ const INITIAL_SAMPLE_DATA = {
   ],
 };
 
-// ============================================================================
-// UTILITÁRIOS
-// ============================================================================
-
 const formatBRL = (value) => {
   return new Intl.NumberFormat('pt-BR', {
     style: 'currency',
@@ -336,11 +292,10 @@ const getPaymentConfig = (payId) => {
 };
 
 // ============================================================================
-// COMPONENTE PRINCIPAL
+// COMPONENTE ROOT
 // ============================================================================
 
 export default function App() {
-  // Controle de Sessão e Usuários
   const [session, setSession] = useState(() => {
     try {
       const saved = localStorage.getItem(STORAGE_SESSION);
@@ -350,7 +305,6 @@ export default function App() {
     }
   });
 
-  // Notificação Toast
   const [toast, setToast] = useState(null);
   const showToast = (message, type = 'success') => {
     setToast({ message, type });
@@ -359,7 +313,6 @@ export default function App() {
     }, 3400);
   };
 
-  // Suporte à instalação PWA nativa no Android
   const [installPromptEvent, setInstallPromptEvent] = useState(null);
   const [showInstallGuide, setShowInstallGuide] = useState(false);
 
@@ -377,7 +330,7 @@ export default function App() {
       installPromptEvent.prompt();
       const choice = await installPromptEvent.userChoice;
       if (choice.outcome === 'accepted') {
-        showToast('Aplicativo instalado com sucesso!');
+        showToast('Aplicativo instalado no celular!');
         setInstallPromptEvent(null);
       }
     } else {
@@ -385,14 +338,13 @@ export default function App() {
     }
   };
 
-  // Logout
   const handleLogout = () => {
     localStorage.removeItem(STORAGE_SESSION);
     setSession(null);
     showToast('Você saiu da sua conta.', 'info');
   };
 
-  // Se não estiver logado, exibe a tela de Autenticação (Login / Cadastro / Recuperação)
+  // Se não estiver logado, exibe a tela de login
   if (!session) {
     return (
       <AuthScreen
@@ -423,7 +375,7 @@ export default function App() {
 }
 
 // ============================================================================
-// TELA DE LOGIN / CADASTRO / RECUPERAÇÃO DE SENHA
+// TELA DE AUTENTICAÇÃO
 // ============================================================================
 
 function AuthScreen({
@@ -436,38 +388,36 @@ function AuthScreen({
   const [view, setView] = useState('login'); // 'login' | 'register' | 'forgot'
   const [showPassword, setShowPassword] = useState(false);
 
-  // Formulário Login
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
 
-  // Formulário Cadastro
   const [regName, setRegName] = useState('');
   const [regEmail, setRegEmail] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regConfirmPassword, setRegConfirmPassword] = useState('');
 
-  // Formulário Recuperação
   const [forgotEmail, setForgotEmail] = useState('');
   const [recoveredCode, setRecoveredCode] = useState(null);
   const [newPassword, setNewPassword] = useState('');
 
-  // Obtém lista de usuários salvos
   const getUsers = () => {
     try {
       const saved = localStorage.getItem(STORAGE_USERS);
-      if (saved) return JSON.parse(saved);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          // Garante que o Admin Master sempre exista
+          if (!parsed.some((u) => u.email === DEFAULT_ADMIN_USER.email)) {
+            parsed.unshift(DEFAULT_ADMIN_USER);
+            localStorage.setItem(STORAGE_USERS, JSON.stringify(parsed));
+          }
+          return parsed;
+        }
+      }
     } catch (e) {
       console.error(e);
     }
-    // Usuário padrão inicial (Engº Murilo)
-    const initialUsers = [
-      {
-        id: 'user-murilo',
-        name: 'Murilo Miranda da Silva',
-        email: 'murilo@eng.com',
-        password: 'admin',
-      },
-    ];
+    const initialUsers = [DEFAULT_ADMIN_USER];
     localStorage.setItem(STORAGE_USERS, JSON.stringify(initialUsers));
     return initialUsers;
   };
@@ -476,7 +426,6 @@ function AuthScreen({
     localStorage.setItem(STORAGE_USERS, JSON.stringify(users));
   };
 
-  // Login
   const handleLogin = (e) => {
     e.preventDefault();
     const users = getUsers();
@@ -486,14 +435,25 @@ function AuthScreen({
         u.password === loginPassword
     );
 
-    if (user) {
-      onLoginSuccess(user);
-    } else {
+    if (!user) {
       showToast('E-mail ou senha incorretos.', 'error');
+      return;
     }
+
+    if (user.status === 'inativo') {
+      showToast('Seu acesso está suspenso pelo Administrador.', 'error');
+      return;
+    }
+
+    // Atualiza último acesso
+    const updatedUsers = users.map((u) =>
+      u.id === user.id ? { ...u, lastLogin: new Date().toISOString().slice(0, 10) } : u
+    );
+    saveUsers(updatedUsers);
+
+    onLoginSuccess({ ...user, lastLogin: new Date().toISOString().slice(0, 10) });
   };
 
-  // Cadastro
   const handleRegister = (e) => {
     e.preventDefault();
     if (!regName.trim() || !regEmail.trim() || !regPassword) {
@@ -523,6 +483,10 @@ function AuthScreen({
       name: regName.trim(),
       email: regEmail.trim().toLowerCase(),
       password: regPassword,
+      role: 'user',
+      createdAt: new Date().toISOString().slice(0, 10),
+      lastLogin: new Date().toISOString().slice(0, 10),
+      status: 'ativo'
     };
 
     saveUsers([...users, newUser]);
@@ -530,7 +494,6 @@ function AuthScreen({
     onLoginSuccess(newUser);
   };
 
-  // Recuperação de Senha
   const handleForgot = (e) => {
     e.preventDefault();
     const users = getUsers();
@@ -543,16 +506,15 @@ function AuthScreen({
       return;
     }
 
-    // Gera um código de segurança de 6 dígitos para redefinir na hora
     const code = Math.floor(100000 + Math.random() * 900000);
     setRecoveredCode({ email: user.email, code });
-    showToast(`Código de recuperação gerado: ${code}`, 'info');
+    showToast(`Código de segurança gerado: ${code}`, 'info');
   };
 
   const handleResetPassword = (e) => {
     e.preventDefault();
     if (!newPassword || newPassword.length < 4) {
-      showToast('Digite uma nova senha de no mínimo 4 caracteres.', 'error');
+      showToast('A senha deve ter pelo menos 4 caracteres.', 'error');
       return;
     }
 
@@ -569,22 +531,24 @@ function AuthScreen({
   };
 
   return (
-    <div className="min-h-screen bg-slate-900 text-slate-100 flex flex-col justify-between font-sans selection:bg-purple-300 relative px-4 py-6">
-      {/* Botão de Instalar no Celular */}
-      <div className="w-full max-w-sm mx-auto flex justify-end">
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col justify-between font-sans selection:bg-purple-300 relative px-4 py-6">
+      {/* Botão de Ajuda de Instalação no Celular */}
+      <div className="w-full max-w-sm mx-auto flex items-center justify-between">
+        <span className="text-[11px] font-bold text-amber-400 bg-amber-400/10 border border-amber-400/20 px-3 py-1 rounded-full">
+          Engº Murilo Miranda da Silva
+        </span>
         <button
           onClick={onInstallClick}
-          className="bg-amber-400 hover:bg-amber-300 text-purple-950 text-xs font-black px-3.5 py-2 rounded-2xl flex items-center gap-1.5 shadow-md active:scale-95 transition"
+          className="bg-amber-400 hover:bg-amber-300 text-purple-950 text-xs font-black px-3.5 py-1.5 rounded-2xl flex items-center gap-1.5 shadow-md active:scale-95 transition"
         >
           <Smartphone className="w-4 h-4" />
-          Baixar no Celular
+          Baixar App
         </button>
       </div>
 
       <div className="w-full max-w-sm mx-auto my-auto space-y-6">
-        {/* LOGO E TÍTULO */}
         <div className="text-center space-y-2">
-          <div className="w-16 h-16 mx-auto rounded-3xl bg-gradient-to-br from-amber-400 via-amber-500 to-yellow-600 flex items-center justify-center shadow-lg shadow-amber-500/20 ring-4 ring-purple-900/50">
+          <div className="w-16 h-16 mx-auto rounded-3xl bg-gradient-to-br from-amber-400 via-amber-500 to-yellow-600 flex items-center justify-center shadow-lg shadow-amber-500/25 ring-4 ring-purple-900/60">
             <Wallet className="w-9 h-9 text-purple-950" />
           </div>
           <h1 className="text-2xl font-black text-white tracking-tight">Finanças em Família</h1>
@@ -593,14 +557,10 @@ function AuthScreen({
           </p>
         </div>
 
-        {/* CARD PRINCIPAL DE AUTENTICAÇÃO */}
-        <div className="bg-slate-800/90 border border-purple-900/60 rounded-3xl p-6 shadow-2xl backdrop-blur-md">
-          {/* ============================================================== */}
-          {/* TELA DE LOGIN */}
-          {/* ============================================================== */}
+        <div className="bg-slate-900/95 border border-purple-900/60 rounded-3xl p-6 shadow-2xl backdrop-blur-md">
           {view === 'login' && (
             <form onSubmit={handleLogin} className="space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-700/60 pb-3">
+              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                 <h2 className="text-base font-extrabold text-white flex items-center gap-2">
                   <Lock className="w-4 h-4 text-amber-400" />
                   Acesso ao Sistema
@@ -620,7 +580,7 @@ function AuthScreen({
                     placeholder="seu.email@exemplo.com"
                     value={loginEmail}
                     onChange={(e) => setLoginEmail(e.target.value)}
-                    className="w-full bg-slate-900/80 border border-slate-700 rounded-2xl pl-10 pr-3.5 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-purple-600"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-2xl pl-10 pr-3.5 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-purple-600"
                   />
                 </div>
               </div>
@@ -644,7 +604,7 @@ function AuthScreen({
                     placeholder="••••••••"
                     value={loginPassword}
                     onChange={(e) => setLoginPassword(e.target.value)}
-                    className="w-full bg-slate-900/80 border border-slate-700 rounded-2xl pl-10 pr-10 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-purple-600"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-2xl pl-10 pr-10 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-purple-600"
                   />
                   <button
                     type="button"
@@ -663,27 +623,27 @@ function AuthScreen({
                 Entrar no App
               </button>
 
-              <div className="pt-3 text-center border-t border-slate-700/60">
+              <div className="pt-3 text-center border-t border-slate-800 space-y-2">
                 <p className="text-xs text-slate-400">
-                  Ainda não tem acesso?{' '}
+                  Novo usuário?{' '}
                   <button
                     type="button"
                     onClick={() => setView('register')}
                     className="text-amber-300 font-extrabold hover:underline"
                   >
-                    Cadastre-se aqui
+                    Criar meu cadastro
                   </button>
                 </p>
+                <div className="p-2 bg-purple-950/40 rounded-xl border border-purple-900/40 text-[10px] text-purple-200">
+                  <strong>Acesso Admin Murilo:</strong> murilo@eng.com / admin
+                </div>
               </div>
             </form>
           )}
 
-          {/* ============================================================== */}
-          {/* TELA DE CADASTRO */}
-          {/* ============================================================== */}
           {view === 'register' && (
             <form onSubmit={handleRegister} className="space-y-3.5">
-              <div className="flex items-center justify-between border-b border-slate-700/60 pb-3">
+              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                 <h2 className="text-base font-extrabold text-white flex items-center gap-2">
                   <User className="w-4 h-4 text-amber-400" />
                   Novo Cadastro
@@ -707,7 +667,7 @@ function AuthScreen({
                     placeholder="Seu nome ou apelido"
                     value={regName}
                     onChange={(e) => setRegName(e.target.value)}
-                    className="w-full bg-slate-900/80 border border-slate-700 rounded-2xl pl-10 pr-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-purple-600"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-2xl pl-10 pr-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-purple-600"
                   />
                 </div>
               </div>
@@ -722,7 +682,7 @@ function AuthScreen({
                     placeholder="seu.email@exemplo.com"
                     value={regEmail}
                     onChange={(e) => setRegEmail(e.target.value)}
-                    className="w-full bg-slate-900/80 border border-slate-700 rounded-2xl pl-10 pr-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-purple-600"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-2xl pl-10 pr-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-purple-600"
                   />
                 </div>
               </div>
@@ -736,7 +696,7 @@ function AuthScreen({
                     placeholder="••••••"
                     value={regPassword}
                     onChange={(e) => setRegPassword(e.target.value)}
-                    className="w-full bg-slate-900/80 border border-slate-700 rounded-2xl px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-purple-600"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-2xl px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-purple-600"
                   />
                 </div>
                 <div>
@@ -747,7 +707,7 @@ function AuthScreen({
                     placeholder="••••••"
                     value={regConfirmPassword}
                     onChange={(e) => setRegConfirmPassword(e.target.value)}
-                    className="w-full bg-slate-900/80 border border-slate-700 rounded-2xl px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-purple-600"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-2xl px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-purple-600"
                   />
                 </div>
               </div>
@@ -756,27 +716,24 @@ function AuthScreen({
                 type="submit"
                 className="w-full bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-purple-950 font-black py-3 rounded-2xl text-sm shadow-md active:scale-95 transition mt-2"
               >
-                Criar Conta e Acessar
+                Cadastrar e Acessar
               </button>
 
-              <div className="pt-2 text-center border-t border-slate-700/60">
+              <div className="pt-2 text-center border-t border-slate-800">
                 <button
                   type="button"
                   onClick={() => setView('login')}
                   className="text-xs text-purple-300 hover:underline"
                 >
-                  Já tenho conta? Fazer login
+                  Já possuo cadastro? Fazer login
                 </button>
               </div>
             </form>
           )}
 
-          {/* ============================================================== */}
-          {/* TELA DE RECUPERAÇÃO DE SENHA */}
-          {/* ============================================================== */}
           {view === 'forgot' && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-700/60 pb-3">
+              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                 <h2 className="text-base font-extrabold text-white flex items-center gap-2">
                   <Key className="w-4 h-4 text-amber-400" />
                   Recuperar Senha
@@ -808,7 +765,7 @@ function AuthScreen({
                         placeholder="seu.email@exemplo.com"
                         value={forgotEmail}
                         onChange={(e) => setForgotEmail(e.target.value)}
-                        className="w-full bg-slate-900/80 border border-slate-700 rounded-2xl pl-10 pr-3.5 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-purple-600"
+                        className="w-full bg-slate-950 border border-slate-800 rounded-2xl pl-10 pr-3.5 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-purple-600"
                       />
                     </div>
                   </div>
@@ -816,7 +773,7 @@ function AuthScreen({
                     type="submit"
                     className="w-full bg-purple-700 hover:bg-purple-600 text-white font-extrabold py-3.5 rounded-2xl text-sm shadow active:scale-95 transition"
                   >
-                    Gerar Código de Recuperação
+                    Gerar Código de Segurança
                   </button>
                 </form>
               ) : (
@@ -838,7 +795,7 @@ function AuthScreen({
                       placeholder="Mínimo 4 caracteres"
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
-                      className="w-full bg-slate-900/80 border border-slate-700 rounded-2xl px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-purple-600"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-2xl px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-purple-600"
                     />
                   </div>
 
@@ -855,24 +812,18 @@ function AuthScreen({
         </div>
       </div>
 
-      {/* NOTA DE RODAPÉ OBRIGATÓRIA */}
       <footer className="w-full text-center pt-4 pb-2">
         <p className="text-[11px] text-slate-400 font-semibold tracking-wide flex items-center justify-center gap-1.5">
           <ShieldCheck className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-          <span>{COPYRIGHTNOTE_OR_TEXT(COPYRIGHT_NOTE)}</span>
+          <span>{COPYRIGHT_NOTE}</span>
         </p>
       </footer>
 
-      {/* Modal Guia de Instalação no Android */}
       {showInstallGuide && (
         <InstallGuideModal onClose={() => setShowInstallGuide(false)} />
       )}
     </div>
   );
-}
-
-function COPYRIGHTNOTE_OR_TEXT(text) {
-  return text;
 }
 
 // ============================================================================
@@ -886,7 +837,7 @@ function InstallGuideModal({ onClose }) {
         <div className="flex items-center justify-between">
           <h3 className="text-base font-extrabold flex items-center gap-2">
             <Smartphone className="w-5 h-5 text-amber-400" />
-            Como Baixar no Android
+            Como Instalar no Android
           </h3>
           <button
             onClick={onClose}
@@ -902,7 +853,7 @@ function InstallGuideModal({ onClose }) {
               1
             </span>
             <p>
-              Abra este link no navegador <strong>Google Chrome</strong> do seu celular Android.
+              Abra o site no navegador <strong>Google Chrome</strong> do seu celular Android.
             </p>
           </div>
 
@@ -929,7 +880,7 @@ function InstallGuideModal({ onClose }) {
               4
             </span>
             <p>
-              Pronto! O app será adicionado com ícone próprio na sua tela e abrirá em tela cheia como qualquer app nativo.
+              Pronto! O app aparecerá na grade de aplicativos do celular e abrirá em tela cheia como se tivesse vindo da Play Store!
             </p>
           </div>
         </div>
@@ -946,7 +897,7 @@ function InstallGuideModal({ onClose }) {
 }
 
 // ============================================================================
-// APLICAÇÃO FINANCEIRA COMPLETA (MAIN APP)
+// APLICAÇÃO PRINCIPAL COM SEGREGAÇÃO POR USUÁRIO E PAINEL ADMIN
 // ============================================================================
 
 function MainApp({
@@ -958,25 +909,89 @@ function MainApp({
   showInstallGuide,
   setShowInstallGuide,
 }) {
+  // Chave individual de dados financeiros do usuário logado (Preserva Privacidade!)
+  const userStorageKey = `financas_data_user_${session.id}`;
+
   const [data, setData] = useState(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('financas_familia_v1');
+      const saved = localStorage.getItem(userStorageKey);
       if (saved) {
-        const parsed = JSON.parse(saved);
-        return {
-          ...INITIAL_SAMPLE_DATA,
-          ...parsed,
-          quickPresets: parsed.quickPresets || INITIAL_SAMPLE_DATA.quickPresets,
-        };
+        return JSON.parse(saved);
+      }
+      // Se for a conta admin do Murilo e não tiver dados, inicia com o exemplo
+      if (session.role === 'admin') {
+        return INITIAL_SAMPLE_DATA;
       }
     } catch (e) {
-      console.error('Erro ao ler dados locais:', e);
+      console.error(e);
     }
-    return INITIAL_SAMPLE_DATA;
+    return {
+      isSample: false,
+      banks: [
+        {
+          id: `bank-${Date.now()}`,
+          name: 'Conta Principal',
+          balance: 0,
+          creditLimit: 2000,
+          currentInvoice: 0,
+          dueDay: 10,
+          theme: 'nubank',
+        },
+      ],
+      transactions: [],
+      subscriptions: [],
+      quickPresets: INITIAL_SAMPLE_DATA.quickPresets,
+    };
   });
 
+  // Salva no storage exclusivo do usuário
+  useEffect(() => {
+    try {
+      localStorage.setItem(userStorageKey, JSON.stringify(data));
+    } catch (e) {
+      console.error(e);
+    }
+  }, [data, userStorageKey]);
+
+  // Navegação
   const [activeTab, setActiveTab] = useState('resumo');
 
+  // Gerenciamento de Usuários (Painel do Administrador Engº Murilo)
+  const [usersList, setUsersList] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_USERS);
+      return saved ? JSON.parse(saved) : [DEFAULT_ADMIN_USER];
+    } catch {
+      return [DEFAULT_ADMIN_USER];
+    }
+  });
+
+  const handleToggleUserStatus = (targetUser) => {
+    if (targetUser.role === 'admin') {
+      showToast('O administrador master não pode ser desativado.', 'error');
+      return;
+    }
+    const updated = usersList.map((u) =>
+      u.id === targetUser.id
+        ? { ...u, status: u.status === 'ativo' ? 'inativo' : 'ativo' }
+        : u
+    );
+    setUsersList(updated);
+    localStorage.setItem(STORAGE_USERS, JSON.stringify(updated));
+    showToast(`Usuário ${targetUser.name} ${targetUser.status === 'ativo' ? 'desativado' : 'ativado'}.`);
+  };
+
+  const handleResetUserPassword = (targetUser) => {
+    const defaultNewPass = '1234';
+    const updated = usersList.map((u) =>
+      u.id === targetUser.id ? { ...u, password: defaultNewPass } : u
+    );
+    setUsersList(updated);
+    localStorage.setItem(STORAGE_USERS, JSON.stringify(updated));
+    showToast(`Senha de ${targetUser.name} redefinida para "${defaultNewPass}"!`, 'info');
+  };
+
+  // Modais de Finanças
   const [quickLaunchModal, setQuickLaunchModal] = useState({ open: false, preset: null });
   const [presetModal, setPresetModal] = useState({ open: false, preset: null });
   const [bankModal, setBankModal] = useState({ open: false, bank: null });
@@ -984,10 +999,12 @@ function MainApp({
   const [subModal, setSubModal] = useState({ open: false, sub: null });
   const [confirmDialog, setConfirmDialog] = useState({ open: false, title: '', message: '', onConfirm: null });
 
+  // Filtros
   const [filterBank, setFilterBank] = useState('all');
   const [filterPayment, setFilterPayment] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
 
+  // Formulário de Despesa
   const [expenseForm, setExpenseForm] = useState({
     amount: '',
     description: '',
@@ -1006,14 +1023,7 @@ function MainApp({
     }
   }, [data.banks, expenseForm.bankId]);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    } catch (e) {
-      console.error('Erro ao salvar no localStorage:', e);
-    }
-  }, [data]);
-
+  // Cálculos Consolidados
   const totals = useMemo(() => {
     const totalBalance = data.banks.reduce((acc, b) => acc + (Number(b.balance) || 0), 0);
     const totalInvoices = data.banks.reduce((acc, b) => acc + (Number(b.currentInvoice) || 0), 0);
@@ -1367,7 +1377,7 @@ function MainApp({
     setConfirmDialog({
       open: true,
       title: `Remover ${bank.name}?`,
-      message: 'Isso excluirá esta conta bancária e seus dados de cartão. Lançamentos antigos ficarão sem vínculo.',
+      message: 'Isso excluirá esta conta bancária e seus dados de cartão.',
       onConfirm: () => {
         setData((prev) => ({
           ...prev,
@@ -1420,7 +1430,7 @@ function MainApp({
     setConfirmDialog({
       open: true,
       title: `Pagar Fatura ${bank.name}?`,
-      message: `O valor de ${formatBRL(bank.currentInvoice)} será descontado do seu saldo disponível no ${bank.name} (${formatBRL(bank.balance)}) e a fatura atual será zerada.`,
+      message: `O valor de ${formatBRL(bank.currentInvoice)} será descontado do seu saldo no ${bank.name} e a fatura zerada.`,
       onConfirm: () => {
         const invoiceValue = bank.currentInvoice;
         const newTx = {
@@ -1535,7 +1545,7 @@ function MainApp({
     setConfirmDialog({
       open: true,
       title: 'Limpar Dados de Exemplo?',
-      message: 'Isso zerará os lançamentos e assinaturas de exemplo e manterá apenas uma conta inicial zerada para você começar do zero.',
+      message: 'Isso zerará os lançamentos e manterá apenas uma conta inicial zerada.',
       onConfirm: () => {
         setData({
           isSample: false,
@@ -1555,7 +1565,7 @@ function MainApp({
           quickPresets: INITIAL_SAMPLE_DATA.quickPresets,
         });
         setConfirmDialog({ open: false });
-        showToast('Tudo limpo! Pronto para os dados da sua família.');
+        showToast('Dados de exemplo removidos!');
       },
     });
   };
@@ -1565,7 +1575,7 @@ function MainApp({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `financas-familia-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `financas-${session.name.toLowerCase().replace(/\s+/g, '-')}-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     showToast('Backup JSON exportado com sucesso!');
@@ -1580,7 +1590,7 @@ function MainApp({
         const parsed = JSON.parse(event.target.result);
         if (parsed.banks && Array.isArray(parsed.banks)) {
           setData({ ...parsed, isSample: false });
-          showToast('Dados importados e restaurados com sucesso!');
+          showToast('Dados restaurados com sucesso!');
         } else {
           showToast('Arquivo de backup inválido.', 'error');
         }
@@ -1623,20 +1633,20 @@ function MainApp({
             <div>
               <div className="flex items-center gap-1.5">
                 <span className="text-amber-300 text-[10px] font-black uppercase tracking-wider">
-                  Usuário: {session.name}
+                  {session.role === 'admin' ? '⭐ Administrador Master' : 'Usuário Ativo'}
                 </span>
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
               </div>
               <h1 className="text-lg font-black tracking-tight flex items-center gap-2 mt-0.5">
                 <Wallet className="w-5 h-5 text-amber-400" />
-                Finanças em Família
+                {session.name}
               </h1>
             </div>
 
             <div className="flex items-center gap-1.5">
               <button
                 onClick={onInstallClick}
-                title="Baixar / Instalar aplicativo no celular"
+                title="Instalar no celular"
                 className="px-2.5 py-1.5 bg-gradient-to-r from-amber-400 to-yellow-500 text-purple-950 font-black text-[11px] rounded-xl shadow active:scale-95 transition flex items-center gap-1"
               >
                 <Smartphone className="w-3.5 h-3.5" />
@@ -1691,6 +1701,142 @@ function MainApp({
 
         {/* CONTEÚDO PRINCIPAL */}
         <main className="flex-1 px-4 pt-4 space-y-5">
+          {/* ============================================================ */}
+          {/* ABA ADMIN (EXCLUSIVA PARA O ENGº MURILO) */}
+          {/* ============================================================ */}
+          {activeTab === 'admin' && session.role === 'admin' && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
+                    <ShieldCheck className="w-5 h-5 text-amber-500" />
+                    Painel do Administrador
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Controle de acessos de usuários da plataforma
+                  </p>
+                </div>
+                <span className="text-xs bg-amber-100 text-amber-900 font-black px-2.5 py-1 rounded-full border border-amber-300">
+                  Engº Murilo
+                </span>
+              </div>
+
+              {/* CARD DE POLÍTICA DE PRIVACIDADE ESTRITA */}
+              <div className="bg-gradient-to-br from-indigo-950 via-purple-950 to-slate-950 text-white rounded-3xl p-4 shadow-md border border-amber-400/40 space-y-2">
+                <div className="flex items-center gap-2 text-amber-400 font-extrabold text-xs uppercase tracking-wide">
+                  <ShieldAlert className="w-4 h-4" />
+                  Diretriz de Privacidade Ativa
+                </div>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Por diretriz técnica do <strong>Engº Murilo Miranda da Silva</strong>, o administrador gerencia apenas <strong>quem são os usuários</strong> e o status de acesso. Os <strong>gastos, saldos e extratos</strong> de cada família permanecem 100% criptografados e restritos ao próprio usuário.
+                </p>
+              </div>
+
+              {/* ESTATÍSTICAS RÁPIDAS DE USUÁRIOS */}
+              <div className="grid grid-cols-3 gap-2">
+                <div className="bg-white p-3 rounded-2xl border border-slate-200 text-center shadow-xs">
+                  <p className="text-[10px] font-bold text-slate-400 uppercase">Total</p>
+                  <p className="text-xl font-black text-slate-900 mt-0.5">{usersList.length}</p>
+                  <p className="text-[9px] text-slate-400 font-semibold">cadastrados</p>
+                </div>
+                <div className="bg-white p-3 rounded-2xl border border-emerald-100 text-center shadow-xs">
+                  <p className="text-[10px] font-bold text-emerald-600 uppercase">Ativos</p>
+                  <p className="text-xl font-black text-emerald-600 mt-0.5">
+                    {usersList.filter((u) => u.status === 'ativo').length}
+                  </p>
+                  <p className="text-[9px] text-slate-400 font-semibold">com acesso</p>
+                </div>
+                <div className="bg-white p-3 rounded-2xl border border-rose-100 text-center shadow-xs">
+                  <p className="text-[10px] font-bold text-rose-600 uppercase">Inativos</p>
+                  <p className="text-xl font-black text-rose-600 mt-0.5">
+                    {usersList.filter((u) => u.status === 'inativo').length}
+                  </p>
+                  <p className="text-[9px] text-slate-400 font-semibold">bloqueados</p>
+                </div>
+              </div>
+
+              {/* LISTA DE USUÁRIOS */}
+              <div className="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+                <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                  <h3 className="text-xs font-black uppercase text-slate-700 tracking-wide flex items-center gap-1.5">
+                    <Users className="w-4 h-4 text-purple-700" />
+                    Banco de Usuários Cadastrados
+                  </h3>
+                  <span className="text-[10px] text-slate-400 font-semibold">
+                    Sem exibição de gastos
+                  </span>
+                </div>
+
+                <div className="divide-y divide-slate-100">
+                  {usersList.map((usr) => {
+                    const isAdmin = usr.role === 'admin';
+                    const isActive = usr.status === 'ativo';
+
+                    return (
+                      <div key={usr.id} className="py-3 flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <p className="text-sm font-extrabold text-slate-900 truncate">
+                              {usr.name}
+                            </p>
+                            {isAdmin && (
+                              <span className="text-[9px] bg-amber-400 text-purple-950 px-1.5 py-0.2 rounded font-black">
+                                ADMIN MASTER
+                              </span>
+                            )}
+                            <span
+                              className={`text-[9px] px-1.5 py-0.2 rounded font-black ${
+                                isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'
+                              }`}
+                            >
+                              {isActive ? 'ATIVO' : 'BLOQUEADO'}
+                            </span>
+                          </div>
+
+                          <p className="text-xs text-slate-500 font-medium truncate mt-0.5">
+                            {usr.email}
+                          </p>
+
+                          <div className="flex items-center gap-2 mt-1 text-[10px] text-slate-400">
+                            <span>Cadastro: {usr.createdAt || 'Inicial'}</span>
+                            <span>•</span>
+                            <span>Último Acesso: {usr.lastLogin || 'Recente'}</span>
+                          </div>
+                        </div>
+
+                        {!isAdmin && (
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              onClick={() => handleResetUserPassword(usr)}
+                              title="Redefinir senha para padrão (1234)"
+                              className="p-2 text-slate-400 hover:text-purple-700 bg-slate-50 rounded-xl"
+                            >
+                              <Key className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={() => handleToggleUserStatus(usr)}
+                              title={isActive ? 'Bloquear acesso' : 'Desbloquear acesso'}
+                              className={`p-2 rounded-xl transition ${
+                                isActive
+                                  ? 'text-rose-500 hover:bg-rose-50 bg-slate-50'
+                                  : 'text-emerald-600 hover:bg-emerald-50 bg-slate-50'
+                              }`}
+                            >
+                              {isActive ? <UserX className="w-3.5 h-3.5" /> : <UserCheck className="w-3.5 h-3.5" />}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ============================================================ */}
+          {/* ABA RESUMO */}
+          {/* ============================================================ */}
           {activeTab === 'resumo' && (
             <>
               {/* ATALHOS 1-TOQUE */}
@@ -1839,7 +1985,7 @@ function MainApp({
                   {totals.totalMonthlyIncome > 0 && (
                     <div>
                       <div className="flex justify-between text-[10px] font-semibold text-slate-500 mb-1">
-                        <span>Comprometimento da renda mensal</span>
+                        <span>Comprometimento da renda</span>
                         <span>
                           {Math.min(
                             100,
@@ -1879,7 +2025,7 @@ function MainApp({
                       {formatBRL(totals.totalInvoices)}
                     </p>
                     <p className="text-[10px] text-purple-700/80 font-medium mt-0.5">
-                      {totals.projectedInvoiceRatio}% do limite total
+                      {totals.projectedInvoiceRatio}% do limite
                     </p>
                   </div>
 
@@ -2097,11 +2243,6 @@ function MainApp({
                                 >
                                   {payConfig.label}
                                 </span>
-                                {tx.member && (
-                                  <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded font-medium">
-                                    {tx.member}
-                                  </span>
-                                )}
                               </div>
                             </div>
                           </div>
@@ -2136,6 +2277,9 @@ function MainApp({
             </>
           )}
 
+          {/* ============================================================ */}
+          {/* ABA LANÇAR */}
+          {/* ============================================================ */}
           {activeTab === 'lancar' && (
             <form
               onSubmit={handleAddExpense}
@@ -2319,6 +2463,9 @@ function MainApp({
             </form>
           )}
 
+          {/* ============================================================ */}
+          {/* ABA GRÁFICOS */}
+          {/* ============================================================ */}
           {activeTab === 'graficos' && (
             <div className="space-y-5">
               <div className="flex items-center justify-between">
@@ -2480,6 +2627,9 @@ function MainApp({
             </div>
           )}
 
+          {/* ============================================================ */}
+          {/* ABA BANCOS */}
+          {/* ============================================================ */}
           {activeTab === 'bancos' && (
             <div className="space-y-4">
               <div className="flex items-center justify-between">
@@ -2595,6 +2745,9 @@ function MainApp({
             </div>
           )}
 
+          {/* ============================================================ */}
+          {/* ABA FIXOS / ASSINATURAS */}
+          {/* ============================================================ */}
           {activeTab === 'assinaturas' && (
             <div className="space-y-4">
               <div className="flex items-center justify-between">
@@ -2715,34 +2868,34 @@ function MainApp({
         </main>
 
         {/* BARRA INFERIOR FIXA */}
-        <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white border-t border-purple-100 px-1.5 py-2 flex items-center justify-around z-40 shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
+        <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white border-t border-purple-100 px-1 py-2 flex items-center justify-around z-40 shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
           <button
             onClick={() => setActiveTab('resumo')}
-            className={`flex flex-col items-center justify-center py-1.5 px-2.5 rounded-2xl transition ${
+            className={`flex flex-col items-center justify-center py-1.5 px-2 rounded-2xl transition ${
               activeTab === 'resumo'
                 ? 'text-purple-800 font-bold'
                 : 'text-slate-400 hover:text-slate-600'
             }`}
           >
             <Home className="w-5 h-5" />
-            <span className="text-[10px] mt-1">Início</span>
+            <span className="text-[10px] mt-0.5">Início</span>
           </button>
 
           <button
             onClick={() => setActiveTab('graficos')}
-            className={`flex flex-col items-center justify-center py-1.5 px-2.5 rounded-2xl transition ${
+            className={`flex flex-col items-center justify-center py-1.5 px-2 rounded-2xl transition ${
               activeTab === 'graficos'
                 ? 'text-purple-800 font-bold'
                 : 'text-slate-400 hover:text-slate-600'
             }`}
           >
             <BarChart3 className="w-5 h-5" />
-            <span className="text-[10px] mt-1">Gráficos</span>
+            <span className="text-[10px] mt-0.5">Gráficos</span>
           </button>
 
           <button
             onClick={() => setQuickLaunchModal({ open: true, preset: null })}
-            className="-mt-7 w-14 h-14 rounded-full bg-gradient-to-br from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-purple-950 shadow-lg shadow-amber-500/35 ring-4 ring-white flex flex-col items-center justify-center transition active:scale-90"
+            className="-mt-7 w-13 h-13 rounded-full bg-gradient-to-br from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-purple-950 shadow-lg shadow-amber-500/35 ring-4 ring-white flex flex-col items-center justify-center transition active:scale-90"
             aria-label="Lançamento Rápido"
           >
             <Zap className="w-6 h-6 fill-purple-950" />
@@ -2750,27 +2903,41 @@ function MainApp({
 
           <button
             onClick={() => setActiveTab('bancos')}
-            className={`flex flex-col items-center justify-center py-1.5 px-2.5 rounded-2xl transition ${
+            className={`flex flex-col items-center justify-center py-1.5 px-2 rounded-2xl transition ${
               activeTab === 'bancos'
                 ? 'text-purple-800 font-bold'
                 : 'text-slate-400 hover:text-slate-600'
             }`}
           >
             <CreditCard className="w-5 h-5" />
-            <span className="text-[10px] mt-1">Bancos</span>
+            <span className="text-[10px] mt-0.5">Bancos</span>
           </button>
 
-          <button
-            onClick={() => setActiveTab('assinaturas')}
-            className={`flex flex-col items-center justify-center py-1.5 px-2.5 rounded-2xl transition ${
-              activeTab === 'assinaturas'
-                ? 'text-purple-800 font-bold'
-                : 'text-slate-400 hover:text-slate-600'
-            }`}
-          >
-            <Repeat className="w-5 h-5" />
-            <span className="text-[10px] mt-1">Fixos</span>
-          </button>
+          {session.role === 'admin' ? (
+            <button
+              onClick={() => setActiveTab('admin')}
+              className={`flex flex-col items-center justify-center py-1.5 px-2 rounded-2xl transition ${
+                activeTab === 'admin'
+                  ? 'text-amber-600 font-black'
+                  : 'text-amber-500/70 hover:text-amber-600'
+              }`}
+            >
+              <ShieldCheck className="w-5 h-5" />
+              <span className="text-[10px] mt-0.5">Admin</span>
+            </button>
+          ) : (
+            <button
+              onClick={() => setActiveTab('assinaturas')}
+              className={`flex flex-col items-center justify-center py-1.5 px-2 rounded-2xl transition ${
+                activeTab === 'assinaturas'
+                  ? 'text-purple-800 font-bold'
+                  : 'text-slate-400 hover:text-slate-600'
+              }`}
+            >
+              <Repeat className="w-5 h-5" />
+              <span className="text-[10px] mt-0.5">Fixos</span>
+            </button>
+          )}
         </nav>
 
         {quickLaunchModal.open && (

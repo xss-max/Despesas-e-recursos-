@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Manual Descritivo e Funcional - Finanças em Família</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap');
+
+    @page {
+      size: A4 portrait;
+      margin: 12mm 15mm;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: #1e293b;
+      background: #f8fafc;
+      margin: 0;
+      padding: 24px;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 820px;
+      margin: 0 auto;
+      background: #ffffff;
+      padding: 40px;
+      border-radius: 20px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.06);
+    }
+
+    .no-print-bar {
+      max-width: 820px;
+      margin: 0 auto 16px auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #581c87;
+      color: #fef08a;
+      padding: 12px 20px;
+      border-radius: 14px;
+      font-weight: 700;
+      font-size: 14px;
+    }
+
+    .btn-print {
+      background: #f59e0b;
+      color: #3b0764;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 10px;
+      font-weight: 800;
+      cursor: pointer;
+      font-size: 13px;
+      transition: all 0.2s;
+    }
+
+    .btn-print:hover {
+      background: #fbbf24;
+      transform: scale(1.02);
+    }
+
+    /* HEADER CAPA */
+    .header-card {
+      background: linear-gradient(135deg, #3b0764 0%, #581c87 50%, #1e1b4b 100%);
+      color: #ffffff;
+      padding: 32px;
+      border-radius: 18px;
+      border-bottom: 4px solid #f59e0b;
+      margin-bottom: 28px;
+      position: relative;
+    }
+
+    .badge-author {
+      display: inline-block;
+      background: rgba(245, 158, 11, 0.2);
+      border: 1px solid rgba(245, 158, 11, 0.5);
+      color: #fde047;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+
+    .header-card h1 {
+      margin: 0 0 6px 0;
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+    }
+
+    .header-card p {
+      margin: 0;
+      color: #e9d5ff;
+      font-size: 13px;
+    }
+
+    .header-footer-meta {
+      margin-top: 18px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255,255,255,0.15);
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #fef08a;
+    }
+
+    /* SEÇÕES */
+    h2 {
+      font-size: 17px;
+      font-weight: 800;
+      color: #3b0764;
+      border-left: 4px solid #f59e0b;
+      padding-left: 10px;
+      margin: 28px 0 14px 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    p, li {
+      font-size: 13px;
+      color: #334155;
+    }
+
+    /* CARDS DE FUNCIONALIDADES */
+    .feature-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-top: 12px;
+    }
+
+    .feature-card {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 16px;
+    }
+
+    .feature-card .card-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: #1e293b;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .feature-card p {
+      font-size: 12px;
+      margin: 0;
+      color: #64748b;
+      line-height: 1.45;
+    }
+
+    /* BANNER DE PRIVACIDADE */
+    .privacy-box {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 14px;
+      padding: 14px 18px;
+      margin: 16px 0;
+    }
+
+    .privacy-box strong {
+      color: #1e40af;
+      font-size: 13px;
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .privacy-box p {
+      margin: 0;
+      font-size: 12px;
+      color: #1e3a8a;
+    }
+
+    /* TABELA DE ARQUITETURA */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 12px;
+      font-size: 12px;
+    }
+
+    th {
+      background: #f1f5f9;
+      color: #334155;
+      text-align: left;
+      padding: 10px 12px;
+      font-weight: 800;
+      border-bottom: 2px solid #cbd5e1;
+    }
+
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #e2e8f0;
+      color: #475569;
+    }
+
+    tr:nth-child(even) td {
+      background: #f8fafc;
+    }
+
+    /* RODAPÉ DO DOCUMENTO */
+    .footer-note {
+      margin-top: 36px;
+      padding-top: 16px;
+      border-top: 2px solid #e2e8f0;
+      text-align: center;
+      font-size: 11px;
+      color: #64748b;
+      font-weight: 600;
+    }
+
+    @media print {
+      body {
+        padding: 0;
+        background: #ffffff;
+      }
+      .container {
+        box-shadow: none;
+        padding: 0;
+        max-width: 100%;
+      }
+      .no-print-bar {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- BARRA DE AÇÃO (VISÍVEL APENAS NA TELA PARA SALVAR EM PDF) -->
+  <div class="no-print-bar">
+    <span>📄 Manual do Aplicativo pronto para impressão ou download</span>
+    <button class="btn-print" onclick="window.print()">🖨️ Salvar como PDF / Imprimir</button>
+  </div>
+
+  <div class="container">
+    <!-- CAPA OFICIAL -->
+    <div class="header-card">
+      <span class="badge-author">PRODUÇÃO E AUTORIA TÉCNICA</span>
+      <h1>Finanças em Família</h1>
+      <p>Memorial Descritivo e Especificação Funcional do Sistema de Gestão Financeira PWA</p>
+      
+      <div class="header-footer-meta">
+        <span><strong>Autor:</strong> Engº Murilo Miranda da Silva</span>
+        <span><strong>Uso:</strong> Restrito e Familiar</span>
+        <span><strong>Versão:</strong> 2.0 (PWA & Android Ready)</span>
+      </div>
+    </div>
+
+    <!-- SUMÁRIO EXECUTIVO -->
+    <h2>1. Visão Geral e Propósito</h2>
+    <p>
+      O <strong>Finanças em Família</strong> é uma solução de engenharia de software desenvolvida para proporcionar controle orçamentário patrimonial e doméstico com altíssima agilidade. O aplicativo combina uma experiência fluida de <em>1-Toque</em> com consolidação bancária multimoeda, rastreamento de limite de cartão de crédito e total isolamento de dados com conformidade de privacidade.
+    </p>
+
+    <!-- POLÍTICA DE PRIVACIDADE DO ENGENHEIRO MURILO -->
+    <div class="privacy-box">
+      <strong>🔒 Diretriz Fundamental de Privacidade e LGPD:</strong>
+      <p>
+        Por especificação direta do autor <strong>Engº Murilo Miranda da Silva</strong>, o sistema opera sob a premissa de <em>Privacidade Segregada</em>: o Administrador Master gerencia a lista e status dos usuários cadastrados no banco de dados, <strong>sem qualquer acesso aos valores, compras, faturas ou despesas individuais</strong> dos mesmos.
+      </p>
+    </div>
+
+    <!-- MÓDULOS DO SISTEMA -->
+    <h2>2. Estrutura e Módulos do Aplicativo</h2>
+    <div class="feature-grid">
+      <div class="feature-card">
+        <div class="card-title">🛡️ Módulo de Gestão de Usuários (Admin)</div>
+        <p>Acesso exclusivo do Engº Murilo para gerenciar contas cadastradas, aprovar ou suspender acessos e redefinir senhas, garantindo a governança do ecossistema.</p>
+      </div>
+
+      <div class="feature-card">
+        <div class="card-title">⚡ Lançamento Rápido 1-Toque</div>
+        <p>Teclado numérico estilo maquininha de cartão que permite registrar gastos do dia a dia em menos de 3 segundos, além de atalhos favoritos customizáveis.</p>
+      </div>
+
+      <div class="feature-card">
+        <div class="card-title">💳 Consolidação de Cartões & Bancos</div>
+        <p>Gestão unificada de limites, faturas abertas e datas de vencimento com alertas de comprometimento da renda e projeção de faturas futuras.</p>
+      </div>
+
+      <div class="feature-card">
+        <div class="card-title">🔄 Assinaturas e Custos Fixos</div>
+        <p>Controle de despesas recorrentes (streaming, internet, seguros) com botão de lançamento automático mensal e cálculo do custo fixo da família.</p>
+      </div>
+
+      <div class="feature-card">
+        <div class="card-title">📊 Inteligência Visual e Gráficos</div>
+        <p>Gráficos interativos de rosca (gastos por categoria), balanço mensal histórico dos últimos 6 meses e evolução diária de desembolsos.</p>
+      </div>
+
+      <div class="feature-card">
+        <div class="card-title">💾 Backup e Recuperação Total</div>
+        <p>Exportação e importação direta em formato JSON para compartilhamento seguro entre membros da família e guarda offline dos dados.</p>
+      </div>
+    </div>
+
+    <!-- TABELA DE PERFIS DE ACESSO -->
+    <h2>3. Matriz de Perfis e Permissões</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Perfil</th>
+          <th>Credenciais</th>
+          <th>Permissões Administrativas</th>
+          <th>Visibilidade Financeira</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Administrador Master</strong><br><small>(Engº Murilo Miranda)</small></td>
+          <td>murilo@eng.com</td>
+          <td>Visualiza usuários, ativa/bloqueia acessos e redefine senhas</td>
+          <td>Apenas suas próprias finanças pessoais</td>
+        </tr>
+        <tr>
+          <td><strong>Usuário Familiar / Cadastrado</strong></td>
+          <td>E-mail próprio cadastrado</td>
+          <td>Apenas gerenciamento da sua conta</td>
+          <td>Acesso 100% exclusivo e privado aos seus gastos</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <!-- GUIA DE EXECUÇÃO NO ANDROID -->
+    <h2>4. Procedimento de Instalação no Android (PWA)</h2>
+    <p>O aplicativo foi concebido com padrão <strong>Progressive Web App (PWA)</strong>, permitindo execução nativa sem dependência da Play Store:</p>
+    <ol style="font-size: 12px; color: #334155; line-height: 1.6;">
+      <li>Acessar o endereço publicado no <strong>Google Chrome</strong> do celular.</li>
+      <li>Tocar no botão nativo <strong>"Baixar App"</strong> no topo da tela ou nos <strong>três pontinhos (⋮)</strong> do navegador.</li>
+      <li>Selecionar <strong>"Instalar aplicativo"</strong> ou <strong>"Adicionar à tela inicial"</strong>.</li>
+      <li>O aplicativo passa a funcionar em <strong>tela cheia</strong>, com persistência local de dados e funcionamento offline.</li>
+    </ol>
+
+    <!-- NOTA DE RODAPÉ -->
+    <div class="footer-note">
+      Este aplicativo é de produção e propriedade intelectual do Engº Murilo Miranda da Silva e de uso restrito.<br>
+      Todos os direitos reservados • Documento gerado para controle técnico e operacional.
+    </div>
+  </div>
+
+</body>
+</html>
