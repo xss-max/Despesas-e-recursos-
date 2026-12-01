@@ -447,6 +447,37 @@ function AuthScreen({
   const [view, setView] = useState('login'); // 'login' | 'register' | 'forgot'
   const [showPassword, setShowPassword] = useState(false);
 
+  // Botão Voltar do celular nas telas de Cadastro / Recuperação
+  const authViewRef = useRef(view);
+  authViewRef.current = view;
+  const authPopRef = useRef(false);
+
+  useEffect(() => {
+    if (authPopRef.current) {
+      authPopRef.current = false;
+      return;
+    }
+    if (view !== 'login') {
+      window.history.pushState({ authView: view }, '');
+    }
+  }, [view]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      if (showInstallGuide) {
+        setShowInstallGuide(false);
+        return;
+      }
+      if (authViewRef.current !== 'login') {
+        authPopRef.current = true;
+        setView('login');
+        setRecoveredCode(null);
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [showInstallGuide, setShowInstallGuide]);
+
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
 
@@ -1076,6 +1107,146 @@ function MainApp({
   });
 
   const fileInputRef = useRef(null);
+
+  // ============================================================================
+  // CONTROLE DO BOTÃO VOLTAR DO CELULAR (ANDROID / PWA)
+  // ============================================================================
+  const tabHistoryRef = useRef(['resumo']);
+  const isPoppingRef = useRef(false);
+  const lastBackPressRef = useRef(0);
+  const prevAnyModalOpenRef = useRef(false);
+
+  const anyModalOpen = Boolean(
+    confirmDialog.open ||
+      quickLaunchModal.open ||
+      presetModal.open ||
+      bankModal.open ||
+      depositModal.open ||
+      subModal.open ||
+      showInstallGuide
+  );
+
+  const navStateRef = useRef({
+    activeTab,
+    confirmOpen: false,
+    quickOpen: false,
+    presetOpen: false,
+    bankOpen: false,
+    depositOpen: false,
+    subOpen: false,
+    installOpen: false,
+  });
+
+  navStateRef.current = {
+    activeTab,
+    confirmOpen: confirmDialog.open,
+    quickOpen: quickLaunchModal.open,
+    presetOpen: presetModal.open,
+    bankOpen: bankModal.open,
+    depositOpen: depositModal.open,
+    subOpen: subModal.open,
+    installOpen: showInstallGuide,
+  };
+
+  // Cria entrada sentinela inicial no histórico ao abrir o app
+  useEffect(() => {
+    if (!window.history.state?.appGuard) {
+      window.history.pushState({ appGuard: true, root: true, tab: 'resumo' }, '');
+    }
+  }, []);
+
+  // Empilha no histórico sempre que o usuário mudar de aba
+  useEffect(() => {
+    if (isPoppingRef.current) {
+      isPoppingRef.current = false;
+      return;
+    }
+    const stack = tabHistoryRef.current;
+    if (stack[stack.length - 1] !== activeTab) {
+      stack.push(activeTab);
+      window.history.pushState({ appGuard: true, tab: activeTab }, '');
+    }
+  }, [activeTab]);
+
+  // Empilha no histórico quando um modal abre (para o Voltar fechar o modal primeiro)
+  useEffect(() => {
+    if (anyModalOpen && !prevAnyModalOpenRef.current) {
+      window.history.pushState({ appGuard: true, modal: true }, '');
+    }
+    prevAnyModalOpenRef.current = anyModalOpen;
+  }, [anyModalOpen]);
+
+  // Intercepta o botão Voltar do celular
+  useEffect(() => {
+    const handlePopState = () => {
+      const s = navStateRef.current;
+
+      // 1. Fecha modais abertos antes de voltar de página
+      if (s.confirmOpen) {
+        setConfirmDialog({ open: false, title: '', message: '', onConfirm: null });
+        return;
+      }
+      if (s.quickOpen) {
+        setQuickLaunchModal({ open: false, preset: null });
+        return;
+      }
+      if (s.presetOpen) {
+        setPresetModal({ open: false, preset: null });
+        return;
+      }
+      if (s.bankOpen) {
+        setBankModal({ open: false, bank: null });
+        return;
+      }
+      if (s.depositOpen) {
+        setDepositModal({ open: false, bank: null });
+        return;
+      }
+      if (s.subOpen) {
+        setSubModal({ open: false, sub: null });
+        return;
+      }
+      if (s.installOpen) {
+        setShowInstallGuide(false);
+        return;
+      }
+
+      // 2. Volta para a aba anterior do histórico interno
+      const stack = tabHistoryRef.current;
+      if (stack.length > 1) {
+        stack.pop();
+        const prevTab = stack[stack.length - 1];
+        isPoppingRef.current = true;
+        setActiveTab(prevTab);
+        if (stack.length === 1) {
+          window.history.pushState({ appGuard: true, root: true, tab: prevTab }, '');
+        }
+        return;
+      }
+
+      // 3. Se não estiver na tela inicial, volta para o Início
+      if (s.activeTab !== 'resumo') {
+        tabHistoryRef.current = ['resumo'];
+        isPoppingRef.current = true;
+        setActiveTab('resumo');
+        window.history.pushState({ appGuard: true, root: true, tab: 'resumo' }, '');
+        return;
+      }
+
+      // 4. Já na tela inicial: exige 2 toques em até 2s para sair (evita fechar sem querer)
+      const now = Date.now();
+      if (now - lastBackPressRef.current < 2000) {
+        window.history.back();
+        return;
+      }
+      lastBackPressRef.current = now;
+      window.history.pushState({ appGuard: true, root: true, tab: 'resumo' }, '');
+      showToast('Toque em Voltar novamente para sair', 'info');
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   useEffect(() => {
     if (data.banks.length > 0 && !data.banks.some((b) => b.id === expenseForm.bankId)) {
