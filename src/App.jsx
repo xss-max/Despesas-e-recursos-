@@ -85,6 +85,10 @@ const DEFAULT_ADMIN_USER = {
 const CATEGORIES = [
   { id: 'mercado', label: 'Mercado', icon: ShoppingBag, color: 'bg-emerald-500', hex: '#10b981', text: 'text-emerald-600', bgLight: 'bg-emerald-50' },
   { id: 'alimentacao', label: 'Alimentação', icon: Utensils, color: 'bg-orange-500', hex: '#f97316', text: 'text-orange-600', bgLight: 'bg-orange-50' },
+  { id: 'almoco', label: 'Almoço', icon: Utensils, color: 'bg-amber-500', hex: '#f59e0b', text: 'text-amber-600', bgLight: 'bg-amber-50' },
+  { id: 'uber', label: 'Uber / 99', icon: Car, color: 'bg-zinc-700', hex: '#3f3f46', text: 'text-zinc-700', bgLight: 'bg-zinc-100' },
+  { id: 'contas', label: 'Contas (Água/Luz)', icon: Zap, color: 'bg-sky-500', hex: '#0ea5e9', text: 'text-sky-600', bgLight: 'bg-sky-50' },
+  { id: 'moradia', label: 'Moradia / Apto', icon: Building2, color: 'bg-teal-600', hex: '#0d9488', text: 'text-teal-700', bgLight: 'bg-teal-50' },
   { id: 'transporte', label: 'Transporte', icon: Car, color: 'bg-blue-500', hex: '#3b82f6', text: 'text-blue-600', bgLight: 'bg-blue-50' },
   { id: 'casa', label: 'Casa', icon: HomeIcon, color: 'bg-indigo-500', hex: '#6366f1', text: 'text-indigo-600', bgLight: 'bg-indigo-50' },
   { id: 'lazer', label: 'Lazer', icon: Gamepad2, color: 'bg-purple-500', hex: '#a855f7', text: 'text-purple-600', bgLight: 'bg-purple-50' },
@@ -98,7 +102,35 @@ const PAYMENT_METHODS = [
   { id: 'debito', label: 'Débito', badge: 'bg-blue-100 text-blue-700 border-blue-200' },
   { id: 'pix', label: 'Pix', badge: 'bg-emerald-100 text-emerald-700 border-emerald-200' },
   { id: 'dinheiro', label: 'Dinheiro', badge: 'bg-amber-100 text-amber-700 border-amber-200' },
+  { id: 'boleto', label: 'Boleto', badge: 'bg-slate-100 text-slate-700 border-slate-200' },
 ];
+
+const FIXED_EXPENSE_SUGGESTIONS = [
+  { name: 'Parcela Apto', category: 'moradia', paymentMethod: 'boleto' },
+  { name: 'Escola Heitor', category: 'educacao', paymentMethod: 'boleto' },
+  { name: 'Água', category: 'contas', paymentMethod: 'debito' },
+  { name: 'Luz', category: 'contas', paymentMethod: 'debito' },
+  { name: 'Internet', category: 'contas', paymentMethod: 'debito' },
+  { name: 'Condomínio', category: 'moradia', paymentMethod: 'boleto' },
+  { name: 'Plano de Saúde', category: 'saude', paymentMethod: 'debito' },
+  { name: 'Celular', category: 'contas', paymentMethod: 'credito' },
+];
+
+// Próxima data de vencimento a partir do dia escolhido
+const getNextDueDate = (dueDay) => {
+  const day = Math.min(31, Math.max(1, parseInt(dueDay, 10) || 10));
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const lastDayThisMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  let due = new Date(now.getFullYear(), now.getMonth(), Math.min(day, lastDayThisMonth));
+  if (due < today) {
+    const lastDayNext = new Date(now.getFullYear(), now.getMonth() + 2, 0).getDate();
+    due = new Date(now.getFullYear(), now.getMonth() + 1, Math.min(day, lastDayNext));
+  }
+  const daysLeft = Math.round((due - today) / 86400000);
+  const label = `${String(due.getDate()).padStart(2, '0')}/${String(due.getMonth() + 1).padStart(2, '0')}`;
+  return { date: due, label, daysLeft };
+};
 
 const BANK_THEMES = [
   { id: 'nubank', name: 'Roxo (Nubank)', gradient: 'from-purple-700 to-purple-900', accent: '#820AD1' },
@@ -204,29 +236,56 @@ const INITIAL_SAMPLE_DATA = {
   subscriptions: [
     {
       id: 'sub-1',
+      name: 'Parcela Apto',
+      amount: 1850.00,
+      billingDay: 10,
+      paymentMethod: 'boleto',
+      bankId: 'bank-2',
+      category: 'moradia',
+    },
+    {
+      id: 'sub-2',
+      name: 'Escola Heitor',
+      amount: 950.00,
+      billingDay: 5,
+      paymentMethod: 'boleto',
+      bankId: 'bank-2',
+      category: 'educacao',
+    },
+    {
+      id: 'sub-3',
+      name: 'Água',
+      amount: 110.00,
+      billingDay: 15,
+      paymentMethod: 'debito',
+      bankId: 'bank-2',
+      category: 'contas',
+    },
+    {
+      id: 'sub-4',
+      name: 'Luz',
+      amount: 240.00,
+      billingDay: 18,
+      paymentMethod: 'debito',
+      bankId: 'bank-2',
+      category: 'contas',
+    },
+    {
+      id: 'sub-5',
+      name: 'Internet',
+      amount: 119.90,
+      billingDay: 10,
+      paymentMethod: 'debito',
+      bankId: 'bank-2',
+      category: 'contas',
+    },
+    {
+      id: 'sub-6',
       name: 'Netflix 4K',
       amount: 59.90,
       billingDay: 12,
       paymentMethod: 'credito',
       bankId: 'bank-1',
-      category: 'lazer',
-    },
-    {
-      id: 'sub-2',
-      name: 'Internet Fibra 600MB',
-      amount: 119.90,
-      billingDay: 10,
-      paymentMethod: 'debito',
-      bankId: 'bank-2',
-      category: 'casa',
-    },
-    {
-      id: 'sub-3',
-      name: 'Spotify Família',
-      amount: 34.90,
-      billingDay: 5,
-      paymentMethod: 'credito',
-      bankId: 'bank-3',
       category: 'lazer',
     },
   ],
@@ -1002,6 +1061,7 @@ function MainApp({
   // Filtros
   const [filterBank, setFilterBank] = useState('all');
   const [filterPayment, setFilterPayment] = useState('all');
+  const [filterCategory, setFilterCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
 
   // Formulário de Despesa
@@ -1141,7 +1201,47 @@ function MainApp({
       )
     ).slice(0, 8);
 
+    // ===== Gastos fixos: pagos x pendentes no mês =====
+    const isFixedPaid = (sub) =>
+      monthlyExpenses.some((tx) =>
+        tx.description.toLowerCase().includes(String(sub.name).toLowerCase())
+      );
+    const pendingFixed = data.subscriptions.filter((s) => !isFixedPaid(s));
+    const pendingFixedTotal = pendingFixed.reduce((acc, s) => acc + (Number(s.amount) || 0), 0);
+    const pendingFixedNonCredit = pendingFixed
+      .filter((s) => s.paymentMethod !== 'credito')
+      .reduce((acc, s) => acc + (Number(s.amount) || 0), 0);
+    const paidFixedIds = data.subscriptions.filter(isFixedPaid).map((s) => s.id);
+
+    // Projeção do mês: gastos já feitos + fixos que ainda vão cair
+    const projectedMonthSpend = Number((totalMonthlySpent + pendingFixedTotal).toFixed(2));
+    // Saldo projetado: saldo atual - fixos à vista pendentes - faturas a pagar (projetadas)
+    const projectedBalance = Number(
+      (totalBalance - pendingFixedNonCredit - projectedCreditInvoice).toFixed(2)
+    );
+
+    // Projeção de fatura por cartão com data de vencimento
+    const bankProjection = {};
+    data.banks.forEach((bank) => {
+      const pendingCreditForBank = pendingFixed
+        .filter((s) => s.paymentMethod === 'credito' && s.bankId === bank.id)
+        .reduce((acc, s) => acc + (Number(s.amount) || 0), 0);
+      const due = getNextDueDate(bank.dueDay);
+      bankProjection[bank.id] = {
+        projected: Number(((Number(bank.currentInvoice) || 0) + pendingCreditForBank).toFixed(2)),
+        pendingCredit: Number(pendingCreditForBank.toFixed(2)),
+        dueLabel: due.label,
+        daysLeft: due.daysLeft,
+      };
+    });
+
     return {
+      pendingFixedTotal,
+      pendingFixedNonCredit,
+      paidFixedIds,
+      projectedMonthSpend,
+      projectedBalance,
+      bankProjection,
       totalBalance,
       totalInvoices,
       totalSubscriptions,
@@ -1164,6 +1264,7 @@ function MainApp({
       .filter((tx) => {
         if (filterBank !== 'all' && tx.bankId !== filterBank) return false;
         if (filterPayment !== 'all' && tx.paymentMethod !== filterPayment) return false;
+        if (filterCategory !== 'all' && tx.category !== filterCategory) return false;
         if (
           searchQuery.trim() &&
           !tx.description.toLowerCase().includes(searchQuery.trim().toLowerCase())
@@ -1173,7 +1274,7 @@ function MainApp({
         return true;
       })
       .sort((a, b) => new Date(b.date) - new Date(a.date));
-  }, [data.transactions, filterBank, filterPayment, searchQuery]);
+  }, [data.transactions, filterBank, filterPayment, filterCategory, searchQuery]);
 
   const executeExpenseCreation = ({
     amount,
@@ -1515,7 +1616,7 @@ function MainApp({
       id: `tx-${Date.now()}`,
       type: 'expense',
       amount: Number(sub.amount),
-      description: `Assinatura: ${sub.name}`,
+      description: `Fixo: ${sub.name}`,
       category: sub.category || 'outros',
       date: new Date().toISOString().split('T')[0],
       member: session?.name?.split(' ')[0] || 'Família',
@@ -2039,9 +2140,45 @@ function MainApp({
                     </p>
                     <p className="text-[10px] text-amber-200/80 font-medium mt-0.5">
                       {totals.pendingCreditSubsAmount > 0
-                        ? `+${formatBRL(totals.pendingCreditSubsAmount)} assinaturas`
-                        : 'Assinaturas inclusas'}
+                        ? `+${formatBRL(totals.pendingCreditSubsAmount)} fixos no crédito`
+                        : 'Fixos inclusos'}
                     </p>
+                  </div>
+                </div>
+
+                {/* PROJEÇÃO DO MÊS */}
+                <div className="mt-3 pt-3 border-t border-slate-100 space-y-2">
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-700">
+                    <TrendingUp className="w-3.5 h-3.5 text-purple-700" />
+                    Projeção até o fim do mês
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="bg-slate-50 border border-slate-200 p-2.5 rounded-2xl">
+                      <p className="text-[10px] font-bold text-slate-500">Gastos + Fixos pendentes</p>
+                      <p className="text-sm font-extrabold text-slate-900">
+                        {formatBRL(totals.projectedMonthSpend)}
+                      </p>
+                      <p className="text-[9px] text-slate-400">
+                        Fixos a pagar: {formatBRL(totals.pendingFixedTotal)}
+                      </p>
+                    </div>
+                    <div
+                      className={`p-2.5 rounded-2xl border ${
+                        totals.projectedBalance >= 0
+                          ? 'bg-emerald-50 border-emerald-200'
+                          : 'bg-rose-50 border-rose-200'
+                      }`}
+                    >
+                      <p className="text-[10px] font-bold text-slate-500">Saldo após pagar tudo</p>
+                      <p
+                        className={`text-sm font-extrabold ${
+                          totals.projectedBalance >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                        }`}
+                      >
+                        {formatBRL(totals.projectedBalance)}
+                      </p>
+                      <p className="text-[9px] text-slate-400">Saldo − fixos − faturas</p>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -2083,9 +2220,19 @@ function MainApp({
 
                         <div className="bg-black/20 rounded-2xl p-2.5 backdrop-blur-sm">
                           <div className="flex items-center justify-between text-xs">
-                            <span className="text-white/80">Fatura Atual</span>
+                            <span className="text-white/80">
+                              Fatura (vence {totals.bankProjection[bank.id]?.dueLabel})
+                            </span>
                             <span className="font-bold">{formatBRL(bank.currentInvoice)}</span>
                           </div>
+                          {totals.bankProjection[bank.id]?.pendingCredit > 0 && (
+                            <div className="flex items-center justify-between text-[10px] text-amber-200 mt-0.5">
+                              <span>Projeção do mês</span>
+                              <span className="font-bold">
+                                {formatBRL(totals.bankProjection[bank.id]?.projected)}
+                              </span>
+                            </div>
+                          )}
                           <div className="w-full bg-white/20 h-1.5 rounded-full mt-1.5 overflow-hidden">
                             <div
                               className="bg-white h-full rounded-full transition-all"
@@ -2194,6 +2341,32 @@ function MainApp({
                       ))}
                     </select>
                   </div>
+                  <select
+                    value={filterCategory}
+                    onChange={(e) => setFilterCategory(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 text-slate-700 text-xs rounded-xl px-3 py-2.5 font-medium focus:outline-none focus:ring-2 focus:ring-purple-600"
+                  >
+                    <option value="all">Todos os Tipos de Compra</option>
+                    {CATEGORIES.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                  {filterCategory !== 'all' && (
+                    <div className="flex items-center justify-between bg-purple-50 border border-purple-100 rounded-xl px-3 py-2 text-xs">
+                      <span className="font-bold text-purple-900">
+                        Total em {getCategoryConfig(filterCategory).label}:
+                      </span>
+                      <span className="font-black text-purple-900">
+                        {formatBRL(
+                          filteredTransactions
+                            .filter((t) => t.type === 'expense')
+                            .reduce((acc, t) => acc + (Number(t.amount) || 0), 0)
+                        )}
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 {filteredTransactions.length === 0 ? (
@@ -2395,7 +2568,7 @@ function MainApp({
 
               <div>
                 <label className="block text-xs font-bold text-slate-600 uppercase mb-1.5">
-                  Categoria
+                  Tipo de Compra (Almoço, Mercado, Uber, Conta...)
                 </label>
                 <div className="grid grid-cols-4 gap-2">
                   {CATEGORIES.map((cat) => {
@@ -2704,10 +2877,15 @@ function MainApp({
                         <div>
                           <span className="text-xs font-bold text-slate-500 flex items-center gap-1">
                             <CreditCard className="w-3.5 h-3.5 text-purple-600" />
-                            Fatura Atual (Vence dia {bank.dueDay || 10})
+                            Fatura Atual (Vence {totals.bankProjection[bank.id]?.dueLabel})
                           </span>
                           <p className="text-lg font-extrabold text-purple-900 mt-0.5">
                             {formatBRL(bank.currentInvoice)}
+                          </p>
+                          <p className="text-[10px] font-semibold text-slate-500">
+                            {totals.bankProjection[bank.id]?.daysLeft === 0
+                              ? 'Vence hoje!'
+                              : `Faltam ${totals.bankProjection[bank.id]?.daysLeft} dias`}
                           </p>
                         </div>
 
@@ -2722,6 +2900,23 @@ function MainApp({
                         >
                           Pagar Fatura
                         </button>
+                      </div>
+
+                      <div className="flex items-center justify-between bg-purple-50 border border-purple-100 rounded-2xl px-3 py-2">
+                        <div>
+                          <p className="text-[10px] font-bold text-purple-700 uppercase">
+                            Projeção no vencimento ({totals.bankProjection[bank.id]?.dueLabel})
+                          </p>
+                          <p className="text-[10px] text-slate-500">
+                            Fatura + fixos no crédito deste cartão
+                            {totals.bankProjection[bank.id]?.pendingCredit > 0
+                              ? ` (+${formatBRL(totals.bankProjection[bank.id]?.pendingCredit)})`
+                              : ''}
+                          </p>
+                        </div>
+                        <p className="text-base font-black text-purple-950">
+                          {formatBRL(totals.bankProjection[bank.id]?.projected)}
+                        </p>
                       </div>
 
                       <div>
@@ -2752,9 +2947,9 @@ function MainApp({
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h2 className="text-lg font-extrabold text-slate-800">Assinaturas Mensais</h2>
+                  <h2 className="text-lg font-extrabold text-slate-800">Gastos Fixos Mensais</h2>
                   <p className="text-xs text-slate-500">
-                    Streaming, internet, academia e serviços fixos
+                    Parcela apto, escola, água, luz, internet e assinaturas
                   </p>
                 </div>
                 <button
@@ -2762,33 +2957,51 @@ function MainApp({
                   className="bg-purple-800 text-amber-300 px-3.5 py-2.5 rounded-2xl text-xs font-bold flex items-center gap-1.5 shadow-sm active:scale-95"
                 >
                   <Plus className="w-4 h-4" />
-                  Nova
+                  Novo Fixo
                 </button>
               </div>
 
-              <div className="bg-gradient-to-r from-purple-900 to-purple-950 text-white rounded-3xl p-5 shadow-md flex items-center justify-between border border-amber-400/30">
-                <div>
-                  <p className="text-xs text-amber-300 uppercase font-semibold">
-                    Custo Fixo Mensal Total
-                  </p>
-                  <p className="text-2xl font-extrabold mt-1">
-                    {formatBRL(totals.totalSubscriptions)}
-                  </p>
+              <div className="bg-gradient-to-r from-purple-900 to-purple-950 text-white rounded-3xl p-5 shadow-md border border-amber-400/30">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-xs text-amber-300 uppercase font-semibold">
+                      Custo Fixo Mensal Total
+                    </p>
+                    <p className="text-2xl font-extrabold mt-1">
+                      {formatBRL(totals.totalSubscriptions)}
+                    </p>
+                  </div>
+                  <div className="bg-amber-400/15 p-3 rounded-2xl">
+                    <Repeat className="w-6 h-6 text-amber-400" />
+                  </div>
                 </div>
-                <div className="bg-amber-400/15 p-3 rounded-2xl">
-                  <Repeat className="w-6 h-6 text-amber-400" />
+                <div className="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-white/10 text-xs">
+                  <div>
+                    <p className="text-emerald-300 font-bold">Pago neste mês</p>
+                    <p className="font-extrabold">
+                      {formatBRL(totals.totalSubscriptions - totals.pendingFixedTotal)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-rose-300 font-bold">Falta pagar</p>
+                    <p className="font-extrabold">{formatBRL(totals.pendingFixedTotal)}</p>
+                  </div>
                 </div>
               </div>
 
               {data.subscriptions.length === 0 ? (
                 <div className="bg-white rounded-3xl p-8 text-center text-slate-400 text-xs border border-slate-100">
-                  Nenhuma assinatura cadastrada. Clique em "+ Nova" para adicionar.
+                  Nenhum gasto fixo cadastrado. Clique em "+ Novo Fixo" para adicionar.
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {data.subscriptions.map((sub) => {
+                  {[...data.subscriptions]
+                    .sort((a, b) => (Number(a.billingDay) || 0) - (Number(b.billingDay) || 0))
+                    .map((sub) => {
                     const bank = data.banks.find((b) => b.id === sub.bankId);
                     const payConfig = getPaymentConfig(sub.paymentMethod);
+                    const isPaid = totals.paidFixedIds.includes(sub.id);
+                    const due = getNextDueDate(sub.billingDay);
 
                     return (
                       <div
@@ -2797,12 +3010,21 @@ function MainApp({
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div>
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-2 flex-wrap">
                               <h3 className="font-extrabold text-base text-slate-800">
                                 {sub.name}
                               </h3>
                               <span className="text-[11px] bg-slate-100 text-slate-600 font-semibold px-2 py-0.5 rounded-lg">
                                 Dia {sub.billingDay}
+                              </span>
+                              <span
+                                className={`text-[10px] font-black px-2 py-0.5 rounded-lg ${
+                                  isPaid
+                                    ? 'bg-emerald-100 text-emerald-700'
+                                    : 'bg-rose-100 text-rose-700'
+                                }`}
+                              >
+                                {isPaid ? 'PAGO' : `PENDENTE • vence ${due.label}`}
                               </span>
                             </div>
 
@@ -2829,10 +3051,15 @@ function MainApp({
                         <div className="flex items-center justify-between pt-2.5 border-t border-slate-100">
                           <button
                             onClick={() => handleLaunchSubscriptionNow(sub)}
-                            className="bg-purple-50 hover:bg-purple-100 text-purple-800 font-bold text-xs px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 active:scale-95"
+                            disabled={isPaid}
+                            className={`font-bold text-xs px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 active:scale-95 ${
+                              isPaid
+                                ? 'bg-emerald-50 text-emerald-700 cursor-default'
+                                : 'bg-purple-50 hover:bg-purple-100 text-purple-800'
+                            }`}
                           >
-                            <RefreshCw className="w-3.5 h-3.5" />
-                            Lançar no mês agora
+                            {isPaid ? <CheckCircle2 className="w-3.5 h-3.5" /> : <RefreshCw className="w-3.5 h-3.5" />}
+                            {isPaid ? 'Pago este mês' : 'Marcar como pago'}
                           </button>
 
                           <div className="flex items-center gap-1">
@@ -2913,7 +3140,7 @@ function MainApp({
             <span className="text-[10px] mt-0.5">Bancos</span>
           </button>
 
-          {session.role === 'admin' ? (
+          {session.role === 'admin' && (
             <button
               onClick={() => setActiveTab('admin')}
               className={`flex flex-col items-center justify-center py-1.5 px-2 rounded-2xl transition ${
@@ -2925,19 +3152,18 @@ function MainApp({
               <ShieldCheck className="w-5 h-5" />
               <span className="text-[10px] mt-0.5">Admin</span>
             </button>
-          ) : (
-            <button
-              onClick={() => setActiveTab('assinaturas')}
-              className={`flex flex-col items-center justify-center py-1.5 px-2 rounded-2xl transition ${
-                activeTab === 'assinaturas'
-                  ? 'text-purple-800 font-bold'
-                  : 'text-slate-400 hover:text-slate-600'
-              }`}
-            >
-              <Repeat className="w-5 h-5" />
-              <span className="text-[10px] mt-0.5">Fixos</span>
-            </button>
           )}
+          <button
+            onClick={() => setActiveTab('assinaturas')}
+            className={`flex flex-col items-center justify-center py-1.5 px-2 rounded-2xl transition ${
+              activeTab === 'assinaturas'
+                ? 'text-purple-800 font-bold'
+                : 'text-slate-400 hover:text-slate-600'
+            }`}
+          >
+            <Repeat className="w-5 h-5" />
+            <span className="text-[10px] mt-0.5">Fixos</span>
+          </button>
         </nav>
 
         {quickLaunchModal.open && (
@@ -3132,16 +3358,22 @@ function BankFormModal({ initialBank, onClose, onSave }) {
 
           <div>
             <label className="block text-xs font-bold text-slate-600 uppercase mb-1">
-              Dia Vencimento
+              Vencimento da Fatura
             </label>
-            <input
-              type="number"
-              min="1"
-              max="31"
+            <select
               value={dueDay}
               onChange={(e) => setDueDay(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-3 text-sm font-semibold"
-            />
+              className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3 py-3 text-sm font-semibold"
+            >
+              {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
+                <option key={d} value={d}>
+                  Todo dia {d}
+                </option>
+              ))}
+            </select>
+            <p className="text-[10px] text-purple-700 font-bold mt-1">
+              Próximo: {getNextDueDate(dueDay).label} ({getNextDueDate(dueDay).daysLeft} dias)
+            </p>
           </div>
         </div>
 
@@ -3289,7 +3521,7 @@ function SubscriptionFormModal({ banks, initialSub, onClose, onSave }) {
       >
         <div className="flex items-center justify-between">
           <h3 className="text-lg font-extrabold text-slate-900">
-            {initialSub ? 'Editar Assinatura' : 'Nova Assinatura Recorrente'}
+            {initialSub ? 'Editar Gasto Fixo' : 'Novo Gasto Fixo'}
           </h3>
           <button
             type="button"
@@ -3301,13 +3533,35 @@ function SubscriptionFormModal({ banks, initialSub, onClose, onSave }) {
         </div>
 
         <div>
+          {!initialSub && (
+            <div className="flex flex-wrap gap-1.5 mb-3">
+              {FIXED_EXPENSE_SUGGESTIONS.map((s) => (
+                <button
+                  key={s.name}
+                  type="button"
+                  onClick={() => {
+                    setName(s.name);
+                    setCategory(s.category);
+                    setPaymentMethod(s.paymentMethod);
+                  }}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
+                    name === s.name
+                      ? 'bg-purple-800 text-amber-300 border-purple-800'
+                      : 'bg-slate-50 text-slate-600 border-slate-200'
+                  }`}
+                >
+                  {s.name}
+                </button>
+              ))}
+            </div>
+          )}
           <label className="block text-xs font-bold text-slate-600 uppercase mb-1">
-            Nome do Serviço
+            Nome do Gasto Fixo
           </label>
           <input
             type="text"
             required
-            placeholder="Ex: Netflix, Internet, Academia, Seguro..."
+            placeholder="Ex: Parcela Apto, Escola Heitor, Água, Luz..."
             value={name}
             onChange={(e) => setName(e.target.value)}
             className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-sm font-semibold"
@@ -3359,6 +3613,8 @@ function SubscriptionFormModal({ banks, initialSub, onClose, onSave }) {
               <option value="credito">Cartão de Crédito</option>
               <option value="debito">Débito Automático</option>
               <option value="pix">Pix</option>
+              <option value="boleto">Boleto</option>
+              <option value="dinheiro">Dinheiro</option>
             </select>
           </div>
 
@@ -3534,7 +3790,7 @@ function QuickLaunchKeypadModal({
           )}
         </div>
 
-        <div className="grid grid-cols-4 gap-1.5">
+        <div className="grid grid-cols-5 gap-1">
           {PAYMENT_METHODS.map((pm) => {
             const active = paymentMethod === pm.id;
             return (
@@ -3542,7 +3798,7 @@ function QuickLaunchKeypadModal({
                 key={pm.id}
                 type="button"
                 onClick={() => setPaymentMethod(pm.id)}
-                className={`py-2 rounded-xl text-xs font-extrabold border transition active:scale-95 ${
+                className={`py-2 rounded-xl text-[11px] font-extrabold border transition active:scale-95 ${
                   active
                     ? 'bg-purple-800 text-amber-300 border-purple-800 shadow-xs'
                     : 'bg-white text-slate-600 border-slate-200'
@@ -3574,7 +3830,10 @@ function QuickLaunchKeypadModal({
           })}
         </div>
 
-        <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+        <p className="text-[10px] font-black text-slate-500 uppercase -mb-1.5">
+          Tipo de compra: <span className="text-purple-800">{getCategoryConfig(category).label}</span>
+        </p>
+        <div className="flex flex-wrap gap-1.5">
           {CATEGORIES.map((cat) => {
             const Icon = cat.icon;
             const active = category === cat.id;
