@@ -420,9 +420,15 @@ export default function App() {
     );
   }
 
+  const handleUpdateSession = (updatedUser) => {
+    setSession(updatedUser);
+    localStorage.setItem(STORAGE_SESSION, JSON.stringify(updatedUser));
+  };
+
   return (
     <MainApp
       session={session}
+      onUpdateSession={handleUpdateSession}
       onLogout={handleLogout}
       toast={toast}
       showToast={showToast}
@@ -992,6 +998,7 @@ function InstallGuideModal({ onClose }) {
 
 function MainApp({
   session,
+  onUpdateSession,
   onLogout,
   toast,
   showToast,
@@ -1045,6 +1052,99 @@ function MainApp({
 
   // Navegação
   const [activeTab, setActiveTab] = useState('resumo');
+
+  // Estados do Menu do Usuário (Perfil: Nome, E-mail e Senha)
+  const [profileName, setProfileName] = useState(session?.name || '');
+  const [profileEmail, setProfileEmail] = useState(session?.email || '');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+
+  useEffect(() => {
+    setProfileName(session?.name || '');
+    setProfileEmail(session?.email || '');
+  }, [session]);
+
+  const handleUpdateProfile = (e) => {
+    e.preventDefault();
+    const trimmedName = profileName.trim();
+    const trimmedEmail = profileEmail.trim().toLowerCase();
+    if (!trimmedName || !trimmedEmail) {
+      showToast('Informe seu nome e e-mail.', 'error');
+      return;
+    }
+
+    const storedUsers = (() => {
+      try {
+        const s = localStorage.getItem(STORAGE_USERS);
+        return s ? JSON.parse(s) : [DEFAULT_ADMIN_USER];
+      } catch {
+        return [DEFAULT_ADMIN_USER];
+      }
+    })();
+
+    const emailInUse = storedUsers.some(
+      (u) => u.id !== session.id && u.email.trim().toLowerCase() === trimmedEmail
+    );
+    if (emailInUse) {
+      showToast('Este e-mail já está em uso por outro usuário.', 'error');
+      return;
+    }
+
+    const updatedUsers = storedUsers.map((u) =>
+      u.id === session.id ? { ...u, name: trimmedName, email: trimmedEmail } : u
+    );
+    localStorage.setItem(STORAGE_USERS, JSON.stringify(updatedUsers));
+    setUsersList(updatedUsers);
+
+    const updatedSession = { ...session, name: trimmedName, email: trimmedEmail };
+    onUpdateSession(updatedSession);
+    showToast('Nome e e-mail atualizados com sucesso!');
+  };
+
+  const handleChangePassword = (e) => {
+    e.preventDefault();
+    if (!currentPassword || !newPassword || !confirmNewPassword) {
+      showToast('Preencha todos os campos de senha.', 'error');
+      return;
+    }
+    if (newPassword.length < 4) {
+      showToast('A nova senha deve ter pelo menos 4 caracteres.', 'error');
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      showToast('A confirmação da nova senha não confere.', 'error');
+      return;
+    }
+
+    const storedUsers = (() => {
+      try {
+        const s = localStorage.getItem(STORAGE_USERS);
+        return s ? JSON.parse(s) : [DEFAULT_ADMIN_USER];
+      } catch {
+        return [DEFAULT_ADMIN_USER];
+      }
+    })();
+
+    const currentUser = storedUsers.find((u) => u.id === session.id);
+    const savedPass = currentUser ? currentUser.password : session.password;
+    if (currentPassword !== savedPass) {
+      showToast('Senha atual incorreta.', 'error');
+      return;
+    }
+
+    const updatedUsers = storedUsers.map((u) =>
+      u.id === session.id ? { ...u, password: newPassword } : u
+    );
+    localStorage.setItem(STORAGE_USERS, JSON.stringify(updatedUsers));
+    setUsersList(updatedUsers);
+
+    onUpdateSession({ ...session, password: newPassword });
+    setCurrentPassword('');
+    setNewPassword('');
+    setConfirmNewPassword('');
+    showToast('Senha alterada com sucesso!');
+  };
 
   // Gerenciamento de Usuários (Painel do Administrador Engº Murilo)
   const [usersList, setUsersList] = useState(() => {
@@ -1406,7 +1506,58 @@ function MainApp({
       };
     });
 
+    // ===== Resumo completo de TODOS os meses (Débito/À vista, Crédito, Recebido e Saldo) =====
+    const monthKeysSet = new Set([currentMonth]);
+    data.transactions.forEach((t) => {
+      if (t.date && t.date.length >= 7) {
+        monthKeysSet.add(t.date.slice(0, 7));
+      }
+    });
+    const allMonthsSummary = Array.from(monthKeysSet)
+      .sort((a, b) => b.localeCompare(a))
+      .map((ym) => {
+        const [y, m] = ym.split('-');
+        const monthIdx = Math.max(0, Math.min(11, parseInt(m, 10) - 1));
+        const label = `${monthNamesPT[monthIdx]}/${y}`;
+        const monthTxs = data.transactions.filter((t) => t.date && t.date.startsWith(ym));
+
+        const recebido = monthTxs
+          .filter((t) => t.type === 'income')
+          .reduce((acc, t) => acc + (Number(t.amount) || 0), 0);
+        const credito = monthTxs
+          .filter((t) => t.type === 'expense' && t.paymentMethod === 'credito')
+          .reduce((acc, t) => acc + (Number(t.amount) || 0), 0);
+        const debito = monthTxs
+          .filter((t) => t.type === 'expense' && t.paymentMethod !== 'credito')
+          .reduce((acc, t) => acc + (Number(t.amount) || 0), 0);
+        const totalGastos = debito + credito;
+        const saldo = recebido - totalGastos;
+
+        return {
+          ym,
+          label,
+          recebido: Number(recebido.toFixed(2)),
+          debito: Number(debito.toFixed(2)),
+          credito: Number(credito.toFixed(2)),
+          totalGastos: Number(totalGastos.toFixed(2)),
+          saldo: Number(saldo.toFixed(2)),
+          qtd: monthTxs.length,
+        };
+      });
+
+    const allMonthsTotals = allMonthsSummary.reduce(
+      (acc, m) => ({
+        recebido: Number((acc.recebido + m.recebido).toFixed(2)),
+        debito: Number((acc.debito + m.debito).toFixed(2)),
+        credito: Number((acc.credito + m.credito).toFixed(2)),
+        saldo: Number((acc.saldo + m.saldo).toFixed(2)),
+      }),
+      { recebido: 0, debito: 0, credito: 0, saldo: 0 }
+    );
+
     return {
+      allMonthsSummary,
+      allMonthsTotals,
       pendingFixedTotal,
       pendingFixedNonCredit,
       paidFixedIds,
@@ -1902,20 +2053,36 @@ function MainApp({
         {/* HEADER SUPERIOR */}
         <header className="bg-gradient-to-br from-purple-900 via-purple-800 to-indigo-950 text-white pt-4 pb-5 px-5 rounded-b-3xl shadow-lg border-b-2 border-amber-400/60">
           <div className="flex items-center justify-between">
-            <div>
+            <button
+              type="button"
+              onClick={() => setActiveTab('perfil')}
+              title="Abrir Menu do Usuário"
+              className="text-left group active:scale-95 transition min-w-0"
+            >
               <div className="flex items-center gap-1.5">
                 <span className="text-amber-300 text-[10px] font-black uppercase tracking-wider">
-                  {session.role === 'admin' ? '⭐ Administrador Master' : 'Usuário Ativo'}
+                  {session.role === 'admin' ? '⭐ Administrador Master' : 'Menu do Usuário'}
                 </span>
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
               </div>
-              <h1 className="text-lg font-black tracking-tight flex items-center gap-2 mt-0.5">
-                <Wallet className="w-5 h-5 text-amber-400" />
-                {session.name}
+              <h1 className="text-lg font-black tracking-tight flex items-center gap-2 mt-0.5 truncate">
+                <User className="w-5 h-5 text-amber-400 shrink-0" />
+                <span className="truncate group-hover:underline">{session.name}</span>
               </h1>
-            </div>
+            </button>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                onClick={() => setActiveTab('perfil')}
+                title="Menu do Usuário (Perfil e Resumo Mensal)"
+                className={`p-2 border active:scale-95 rounded-xl transition ${
+                  activeTab === 'perfil'
+                    ? 'bg-amber-400 text-purple-950 border-amber-300'
+                    : 'bg-purple-950/60 hover:bg-purple-950 border-purple-700/50 text-amber-200'
+                }`}
+              >
+                <User className="w-3.5 h-3.5" />
+              </button>
               <button
                 onClick={onInstallClick}
                 title="Instalar no celular"
@@ -1973,6 +2140,236 @@ function MainApp({
 
         {/* CONTEÚDO PRINCIPAL */}
         <main className="flex-1 px-4 pt-4 space-y-5">
+          {/* ============================================================ */}
+          {/* ABA MENU DO USUÁRIO (PERFIL, SENHA, E-MAIL E RESUMO MENSAL) */}
+          {/* ============================================================ */}
+          {activeTab === 'perfil' && (
+            <div className="space-y-5">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
+                    <User className="w-5 h-5 text-purple-700" />
+                    Menu do Usuário
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Perfil, segurança e resumo de todos os meses
+                  </p>
+                </div>
+                <span className="text-[11px] bg-purple-100 text-purple-900 font-extrabold px-2.5 py-1 rounded-full">
+                  {session.role === 'admin' ? 'Admin' : 'Membro'}
+                </span>
+              </div>
+
+              {/* RESUMO DE TODOS OS MESES (DÉBITO, CRÉDITO E SALDO) */}
+              <div className="bg-white rounded-3xl p-5 shadow-sm border border-purple-100/80 space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="text-sm font-extrabold text-slate-800 flex items-center gap-1.5">
+                      <BarChart3 className="w-4 h-4 text-purple-700" />
+                      Resumo de Todos os Meses
+                    </h3>
+                    <p className="text-[11px] text-slate-400">
+                      Débito/À vista, Crédito, Entradas e Saldo mês a mês
+                    </p>
+                  </div>
+                  <span className="text-[11px] font-bold bg-slate-100 text-slate-600 px-2.5 py-1 rounded-xl">
+                    {totals.allMonthsSummary.length}{' '}
+                    {totals.allMonthsSummary.length === 1 ? 'mês' : 'meses'}
+                  </span>
+                </div>
+
+                {/* Totalizador Geral Acumulado */}
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="bg-blue-50/80 border border-blue-100 rounded-2xl p-2.5 text-center">
+                    <p className="text-[10px] font-bold text-blue-700 uppercase">Débito/À vista</p>
+                    <p className="text-xs font-black text-blue-950 mt-0.5">
+                      {formatBRL(totals.allMonthsTotals.debito)}
+                    </p>
+                  </div>
+                  <div className="bg-purple-50/80 border border-purple-100 rounded-2xl p-2.5 text-center">
+                    <p className="text-[10px] font-bold text-purple-700 uppercase">Crédito</p>
+                    <p className="text-xs font-black text-purple-950 mt-0.5">
+                      {formatBRL(totals.allMonthsTotals.credito)}
+                    </p>
+                  </div>
+                  <div
+                    className={`rounded-2xl p-2.5 text-center border ${
+                      totals.allMonthsTotals.saldo >= 0
+                        ? 'bg-emerald-50 border-emerald-200'
+                        : 'bg-rose-50 border-rose-200'
+                    }`}
+                  >
+                    <p className="text-[10px] font-bold text-slate-600 uppercase">Saldo Geral</p>
+                    <p
+                      className={`text-xs font-black mt-0.5 ${
+                        totals.allMonthsTotals.saldo >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                      }`}
+                    >
+                      {formatBRL(totals.allMonthsTotals.saldo)}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Lista Mês a Mês */}
+                <div className="space-y-2.5">
+                  {totals.allMonthsSummary.map((m) => (
+                    <div
+                      key={m.ym}
+                      className="bg-slate-50 border border-slate-200/80 rounded-2xl p-3.5 space-y-2"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-black text-slate-800">{m.label}</span>
+                        <span
+                          className={`text-xs font-black px-2 py-0.5 rounded-lg ${
+                            m.saldo >= 0
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-rose-100 text-rose-700'
+                          }`}
+                        >
+                          Saldo: {formatBRL(m.saldo)}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 pt-1 text-[11px]">
+                        <div className="bg-white rounded-xl p-2 border border-slate-100">
+                          <span className="text-slate-400 font-semibold block">Débito/À vista</span>
+                          <span className="font-extrabold text-blue-700">
+                            {formatBRL(m.debito)}
+                          </span>
+                        </div>
+                        <div className="bg-white rounded-xl p-2 border border-slate-100">
+                          <span className="text-slate-400 font-semibold block">Crédito</span>
+                          <span className="font-extrabold text-purple-700">
+                            {formatBRL(m.credito)}
+                          </span>
+                        </div>
+                        <div className="bg-white rounded-xl p-2 border border-slate-100">
+                          <span className="text-slate-400 font-semibold block">Recebido</span>
+                          <span className="font-extrabold text-amber-600">
+                            {formatBRL(m.recebido)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* DADOS DO USUÁRIO: NOME E E-MAIL */}
+              <form
+                onSubmit={handleUpdateProfile}
+                className="bg-white rounded-3xl p-5 shadow-sm border border-purple-100/80 space-y-4"
+              >
+                <h3 className="text-sm font-extrabold text-slate-800 flex items-center gap-1.5">
+                  <Edit3 className="w-4 h-4 text-purple-700" />
+                  Dados do Usuário (Nome e E-mail)
+                </h3>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 uppercase mb-1">
+                    Nome
+                  </label>
+                  <div className="relative">
+                    <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      required
+                      value={profileName}
+                      onChange={(e) => setProfileName(e.target.value)}
+                      placeholder="Seu nome completo"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-2xl pl-10 pr-4 py-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-purple-600"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 uppercase mb-1">
+                    E-mail
+                  </label>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="email"
+                      required
+                      value={profileEmail}
+                      onChange={(e) => setProfileEmail(e.target.value)}
+                      placeholder="seu.email@exemplo.com"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-2xl pl-10 pr-4 py-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-purple-600"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  className="w-full bg-purple-800 hover:bg-purple-700 text-amber-300 font-extrabold py-3.5 rounded-2xl shadow-md active:scale-95 transition text-sm"
+                >
+                  Salvar Nome e E-mail
+                </button>
+              </form>
+
+              {/* ALTERAÇÃO DE SENHA */}
+              <form
+                onSubmit={handleChangePassword}
+                className="bg-white rounded-3xl p-5 shadow-sm border border-purple-100/80 space-y-4"
+              >
+                <h3 className="text-sm font-extrabold text-slate-800 flex items-center gap-1.5">
+                  <Key className="w-4 h-4 text-purple-700" />
+                  Alterar Senha
+                </h3>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 uppercase mb-1">
+                    Senha Atual
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    placeholder="Digite sua senha atual"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-purple-600"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-600 uppercase mb-1">
+                      Nova Senha
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="Mín. 4 caracteres"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-purple-600"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-600 uppercase mb-1">
+                      Confirmar
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      value={confirmNewPassword}
+                      onChange={(e) => setConfirmNewPassword(e.target.value)}
+                      placeholder="Repita a senha"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-purple-600"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  className="w-full bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-purple-950 font-black py-3.5 rounded-2xl shadow-md active:scale-95 transition text-sm"
+                >
+                  Atualizar Senha
+                </button>
+              </form>
+            </div>
+          )}
+
           {/* ============================================================ */}
           {/* ABA ADMIN (EXCLUSIVA PARA O ENGº MURILO) */}
           {/* ============================================================ */}
